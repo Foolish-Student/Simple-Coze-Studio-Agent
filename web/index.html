@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Simple Coze Studio - AI Agent 工作台</title>
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        .message-content {
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+        .thinking-message {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        .tool-call-message {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+        }
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="bg-gray-100 min-h-screen">
+    <!-- 顶部导航栏 -->
+    <nav class="bg-white shadow-lg">
+        <div class="max-w-7xl mx-auto px-4">
+            <div class="flex justify-between items-center py-4">
+                <div class="flex items-center space-x-4">
+                    <h1 class="text-2xl font-bold text-gray-800">
+                        <i class="fas fa-robot text-blue-600"></i>
+                        Simple Coze Studio
+                    </h1>
+                    <span class="bg-blue-100 text-blue-800 text-xs font-medium px-2.5 py-0.5 rounded">
+                        v1.0.0
+                    </span>
+                </div>
+                <div class="flex items-center space-x-4">
+                    <button id="new-session-btn" class="bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg">
+                        <i class="fas fa-plus mr-2"></i>新建会话
+                    </button>
+                    <button id="tools-btn" class="bg-green-600 hover:bg-green-700 text-white px-4 py-2 rounded-lg">
+                        <i class="fas fa-tools mr-2"></i>工具箱
+                    </button>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <div class="max-w-7xl mx-auto px-4 py-6">
+        <div class="grid grid-cols-1 lg:grid-cols-4 gap-6">
+            <!-- 左侧会话列表 -->
+            <div class="lg:col-span-1">
+                <div class="bg-white rounded-lg shadow-md p-4">
+                    <h2 class="text-lg font-semibold mb-4">
+                        <i class="fas fa-comments mr-2"></i>会话列表
+                    </h2>
+                    <div id="session-list" class="space-y-2">
+                        <!-- 会话列表将在这里动态加载 -->
+                    </div>
+                </div>
+            </div>
+
+            <!-- 右侧聊天区域 -->
+            <div class="lg:col-span-3">
+                <div class="bg-white rounded-lg shadow-md h-96 flex flex-col">
+                    <!-- 聊天头部 -->
+                    <div class="border-b p-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <h3 id="current-session-title" class="text-lg font-semibold text-gray-800">
+                                    选择一个会话开始对话
+                                </h3>
+                                <p id="current-session-info" class="text-sm text-gray-600"></p>
+                            </div>
+                            <div class="flex space-x-2">
+                                <button id="clear-chat-btn" class="text-gray-500 hover:text-red-600" title="清空聊天">
+                                    <i class="fas fa-trash"></i>
+                                </button>
+                                <button id="session-config-btn" class="text-gray-500 hover:text-blue-600" title="会话设置">
+                                    <i class="fas fa-cog"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- 消息区域 -->
+                    <div id="chat-messages" class="flex-1 overflow-y-auto p-4 space-y-4">
+                        <div class="text-center text-gray-500">
+                            <i class="fas fa-robot text-4xl mb-4"></i>
+                            <p>欢迎使用 Simple Coze Studio!</p>
+                            <p class="text-sm mt-2">这是一个简化版的 AI Agent 工作台，支持工具调用、上下文管理等功能</p>
+                        </div>
+                    </div>
+
+                    <!-- 输入区域 -->
+                    <div class="border-t p-4">
+                        <div class="flex space-x-2">
+                            <input 
+                                id="message-input" 
+                                type="text" 
+                                placeholder="输入您的消息..." 
+                                class="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500"
+                                disabled
+                            >
+                            <button 
+                                id="send-btn" 
+                                class="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                                disabled
+                            >
+                                <i class="fas fa-paper-plane"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新建会话模态框 -->
+    <div id="new-session-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-96">
+            <h3 class="text-lg font-semibold mb-4">新建会话</h3>
+            <input 
+                id="session-title-input" 
+                type="text" 
+                placeholder="请输入会话标题" 
+                class="w-full border border-gray-300 rounded-lg px-4 py-2 mb-4 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            >
+            <div class="flex justify-end space-x-2">
+                <button id="cancel-session-btn" class="px-4 py-2 text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50">
+                    取消
+                </button>
+                <button id="create-session-btn" class="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700">
+                    创建
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 工具箱模态框 -->
+    <div id="tools-modal" class="fixed inset-0 bg-black bg-opacity-50 hidden items-center justify-center z-50">
+        <div class="bg-white rounded-lg p-6 w-3/4 max-w-4xl max-h-3/4 overflow-y-auto">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-lg font-semibold">
+                    <i class="fas fa-tools mr-2"></i>可用工具
+                </h3>
+                <button id="close-tools-btn" class="text-gray-500 hover:text-gray-700">
+                    <i class="fas fa-times text-xl"></i>
+                </button>
+            </div>
+            <div id="tools-list" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 工具列表将在这里动态加载 -->
+            </div>
+        </div>
+    </div>
+
+    <script src="static/app.js"></script>
+</body>
+</html>
